@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hayvan Bakimi AI Chatbot</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding: 10px;
+      }
+      .container {
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        width: 100%;
+        max-width: 600px;
+        display: flex;
+        flex-direction: column;
+        height: 80vh;
+        max-height: 600px;
+      }
+      .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 10px 10px 0 0;
+        text-align: center;
+      }
+      .header h1 {
+        font-size: 24px;
+      }
+      .messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        background: #f5f5f5;
+      }
+      .message {
+        margin: 10px 0;
+        display: flex;
+        animation: slideIn 0.3s ease-out;
+      }
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .message.user {
+        justify-content: flex-end;
+      }
+      .message.bot {
+        justify-content: flex-start;
+      }
+      .message-content {
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 10px;
+        word-wrap: break-word;
+      }
+      .message.user .message-content {
+        background: #667eea;
+        color: white;
+      }
+      .message.bot .message-content {
+        background: #e0e0e0;
+        color: #333;
+      }
+      .input-group {
+        padding: 15px;
+        border-top: 1px solid #ddd;
+        display: flex;
+        gap: 10px;
+      }
+      #query {
+        flex: 1;
+        padding: 10px 15px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 14px;
+      }
+      button {
+        padding: 10px 20px;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+      }
+      button:hover {
+        background: #5568d3;
+      }
+      button:active {
+        opacity: 0.8;
+      }
+      .loading {
+        color: #999;
+        font-style: italic;
+      }
+      .error {
+        color: #d32f2f;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🐾 Hayvan Bakimi Asistani</h1>
+        <p style="font-size: 12px; margin-top: 5px">
+          AI tabanlı hayvan bakimi danismani
+        </p>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="input-group">
+        <input
+          type="text"
+          id="query"
+          placeholder="Sorunuzu yaziniz... (Orn: Kediler sut icebilir mi?)"
+        />
+        <button id="send">Gonder</button>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = "/chat";
+      const messagesDiv = document.getElementById("messages");
+      const queryInput = document.getElementById("query");
+      const sendBtn = document.getElementById("send");
+
+      async function sendMessage() {
+        const query = queryInput.value.trim();
+        if (!query) return;
+
+        appendMessage(query, "user");
+        queryInput.value = "";
+
+        const loadingMsg = appendMessage("Yanit bekleniyor...", "bot loading");
+
+        try {
+          const response = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, no_llm: false, top_k: 3 }),
+          });
+
+          if (!response.ok) throw new Error("Sunucu hatasi: " + response.statusText);
+
+          const data = await response.json();
+          if (loadingMsg) loadingMsg.remove();
+
+          let answer = data.answer || "Cevap bulunamadi";
+
+          // Debug info (if any)
+          if (data.error_log && (data.error_log.openai || data.error_log.gemini)) {
+            const e1 = data.error_log.openai ? `OpenAI: ${data.error_log.openai}` : "";
+            const e2 = data.error_log.gemini ? `Gemini: ${data.error_log.gemini}` : "";
+            answer += `\n\n[Debug]\n${[e1, e2].filter(Boolean).join("\n")}`;
+          }
+
+          const sources = data.retrieval ? data.retrieval.length : 0;
+          if (sources > 0) answer += `\n\n[Kaynak: ${sources} belge aranarak bulundu]`;
+
+          appendMessage(answer, "bot");
+        } catch (error) {
+          if (loadingMsg) loadingMsg.remove();
+          appendMessage("Hata: " + error.message, "bot error");
+        }
+      }
+
+      function appendMessage(text, cls) {
+        const msgDiv = document.createElement("div");
+        msgDiv.className = "message " + cls;
+        const content = document.createElement("div");
+        content.className = "message-content";
+        content.textContent = text;
+        msgDiv.appendChild(content);
+        messagesDiv.appendChild(msgDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        return msgDiv;
+      }
+
+      sendBtn.addEventListener("click", sendMessage);
+      queryInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") sendMessage();
+      });
+
+      appendMessage(
+        "Merhaba! Hayvan bakimi ile ilgili sorulariniza yardimci olmaktan mutluyum. Sormak istediginiz bir soru var mi?",
+        "bot"
+      );
+    </script>
+  </body>
+</html>

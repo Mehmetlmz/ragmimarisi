@@ -1,0 +1,11 @@
+openai>=1.0.0
+python-dotenv>=1.0.0
+flask>=2.0.0
+flask-cors>=4.0.0
+scikit-learn>=1.0.0
+requests>=2.0.0
+
+# Retrieval upgrade (multilingual semantic search)
+sentence-transformers>=2.6.0
+torch>=2.0.0
+numpy>=1.23.0
